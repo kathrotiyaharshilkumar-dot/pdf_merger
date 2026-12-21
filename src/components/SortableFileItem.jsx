@@ -1,9 +1,18 @@
-import React from 'react';
+import { useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVertical, File, X } from 'lucide-react';
+import { GripVertical, FileText, X } from 'lucide-react';
 
-export function SortableFileItem({ id, file, index, onIndexChange, onRemove }) {
+function formatFileSize(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${kb.toFixed(1)} KB`;
+  return `${(kb / 1024).toFixed(2)} MB`;
+}
+
+export function SortableFileItem({ id, file, index, totalFiles, onIndexChange, onRemove }) {
+  const [editingPos, setEditingPos] = useState(null);
+
   const {
     attributes,
     listeners,
@@ -18,7 +27,27 @@ export function SortableFileItem({ id, file, index, onIndexChange, onRemove }) {
     transition,
   };
 
-  const fileSize = (file.size / 1024 / 1024).toFixed(2); // Size in MB
+  const fileSize = formatFileSize(file.size);
+
+  const handlePosChange = (e) => {
+    const raw = e.target.value;
+    setEditingPos(raw);
+    const parsed = parseInt(raw, 10);
+    if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= totalFiles) {
+      onIndexChange(id, parsed - 1);
+    }
+  };
+
+  const handlePosBlur = () => {
+    if (editingPos !== null) {
+      const parsed = parseInt(editingPos, 10);
+      if (!Number.isNaN(parsed)) {
+        const clamped = Math.max(1, Math.min(totalFiles, parsed));
+        onIndexChange(id, clamped - 1);
+      }
+      setEditingPos(null);
+    }
+  };
 
   return (
     <div
@@ -26,44 +55,59 @@ export function SortableFileItem({ id, file, index, onIndexChange, onRemove }) {
       style={style}
       className={`file-item ${isDragging ? 'is-dragging' : ''}`}
     >
-      <div className="file-drag-handle" {...attributes} {...listeners}>
-        <GripVertical size={20} className="text-gray-400" />
-      </div>
-      
-      <div className="file-info">
-        <File size={24} className="file-icon" />
-        <div className="file-details">
-          <span className="file-name" title={file.name}>{file.name}</span>
-          <span className="file-size">{fileSize} MB</span>
+      <div className="file-item-main">
+        <div
+          className="file-drag-handle"
+          aria-label={`Reorder ${file.name}`}
+          {...attributes}
+          {...listeners}
+        >
+          <GripVertical size={20} className="drag-grip-icon" />
+        </div>
+
+        <div className="file-info">
+          <FileText size={22} className="file-icon" />
+          <div className="file-details">
+            <span className="file-name" title={file.name}>{file.name}</span>
+            <span className="file-size">{fileSize}</span>
+          </div>
         </div>
       </div>
 
-      <div className="file-order-input-container">
-        <label className="order-label" htmlFor={`order-${id}`}>Pos:</label>
-        <input 
-          id={`order-${id}`}
-          type="number" 
-          className="order-input"
-          min="1"
-          value={index + 1}
-          onChange={(e) => {
-            const newPos = parseInt(e.target.value, 10);
-            if (!isNaN(newPos)) {
-              onIndexChange(id, newPos - 1);
-            }
-          }}
-          onClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
-        />
-      </div>
+      <div className="file-item-actions">
+        <div className="file-order-input-container">
+          <label className="order-label" htmlFor={`order-${id}`}>Pos:</label>
+          <input
+            id={`order-${id}`}
+            type="number"
+            inputMode="numeric"
+            className="order-input"
+            min="1"
+            max={totalFiles}
+            value={editingPos !== null ? editingPos : String(index + 1)}
+            onFocus={() => setEditingPos(String(index + 1))}
+            onChange={handlePosChange}
+            onBlur={handlePosBlur}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === 'Enter') {
+                e.currentTarget.blur();
+              }
+            }}
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
 
-      <button 
-        className="remove-btn" 
-        onClick={() => onRemove(id)}
-        title="Remove file"
-      >
-        <X size={18} />
-      </button>
+        <button
+          type="button"
+          className="remove-btn"
+          onClick={() => onRemove(id)}
+          title="Remove file"
+          aria-label={`Remove ${file.name}`}
+        >
+          <X size={18} />
+        </button>
+      </div>
     </div>
   );
 }

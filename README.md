@@ -1,43 +1,175 @@
-# React + Vite
+# MergePDF — Web & Android PDF Merger
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+**MergePDF** is a fast, privacy-first PDF merging application available as both a **Web App** and a native **Android App** (built with Capacitor from the same codebase and algorithms). All PDF reading, sorting, and merging runs 100% locally on your browser or Android phone—no server uploads or internet connection required.
 
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
-
-# MergePDF
-
-MergePDF is a lightweight, client-side web application for combining multiple PDF documents directly in your browser—no backend or file uploads required. Built with React, Vite, and `pdf-lib`, all processing happens locally on your device.
+---
 
 ## Features
-- **Batch Upload:** Drag and drop or browse to add up to 300 PDF files at once (non-PDF files are automatically ignored).
-- **Flexible Reordering:** Arrange your files via drag-and-drop (`@dnd-kit`), by typing a position number directly, or by clicking **Sort Numerically**.
-- **Queue Management:** View file sizes in MB, remove individual PDFs, or clear all selected files at once.
-- **Live Progress & Download:** Track merge progress in real time and automatically download the output as `merged-document.pdf`, with error alerts for corrupted or encrypted files.
+
+- **Up to 300 PDFs per Batch:** Drag and drop (Web) or select multiple PDF files from your device (Web & Android). Non-PDF files are automatically ignored.
+- **9 Built-in Sorting Algorithms:**
+  1. **Custom Numeric (Default)** — Sorts by the first number found in each filename, placing unnumbered files last, with natural filename tiebreaking.
+  2. **Natural Name (A - Z)** — Alphanumeric natural ascending order (e.g., `Ch 2` before `Ch 10`).
+  3. **Natural Name (Z - A)** — Alphanumeric natural descending order.
+  4. **Custom Numeric (High - Low)** — Highest leading filename number first; unnumbered files last.
+  5. **Date Modified (Oldest First)** — Sorts by `lastModified` timestamp ascending.
+  6. **Date Modified (Newest First)** — Sorts by `lastModified` timestamp descending.
+  7. **File Size (Smallest First)** — Smallest files first.
+  8. **File Size (Largest First)** — Largest files first.
+  9. **Reverse Current Order** — Reverses the current list order.
+- **Flexible Manual Reordering:**
+  - Drag and drop on desktop or touch-drag via the grip handle on Android.
+  - Type a target position directly into the `Pos:` input on any file card.
+  - Remove individual files or clear the entire queue at once.
+- **Real-Time Progress & Output Handling:**
+  - Live percentage progress while merging (`pdf-lib`), with clear error alerts for corrupted or password-protected PDFs.
+  - **Website:** Automatically downloads `merged-document.pdf`.
+  - **Android App:** Saves a timestamped PDF to `Documents/MergePDF/` (with `App Cache` fallback) and opens the native Android Share/Open sheet, with a **Share / Open** banner button afterwards.
+
+---
 
 ## Tech Stack
-- **Frontend:** React 19, Vite
-- **PDF Processing:** `pdf-lib`
-- **Drag & Drop:** `@dnd-kit/core`, `@dnd-kit/sortable`
-- **Icons:** `lucide-react`
 
-## Getting Started
+- **Web Frontend:** React 19, Vite 8
+- **PDF Engine:** `pdf-lib`
+- **Drag & Drop / Touch Reordering:** `@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities`
+- **Icons:** `lucide-react`
+- **Android Runtime & Plugins:** Capacitor 9 (`@capacitor/core`, `@capacitor/android`, `@capacitor/filesystem`, `@capacitor/share`)
+- **Testing & Linting:** Vitest, React Testing Library, jsdom, ESLint
+
+---
+
+## Running the Website (Web App)
+
+### Prerequisites
+- Node.js (v18+ recommended) and `npm`
+
+### Commands
 ```bash
+# Install dependencies
 npm install
+
+# Start development server
 npm run dev
+
+# Build production website into dist/
+npm run build
+
+# Preview production build locally
+npm run preview
 ```
 
-Build for production:
+---
+
+## Building & Installing the Android App
+
+### Prerequisites (Android)
+- Node.js and `npm`
+- Java JDK 21
+- Android SDK (`platforms` + `platform-tools` / `adb`)
+- Android phone with **Developer Options → USB debugging** enabled (for direct installation)
+
+### Option A: One-Click Windows Scripts (Recommended)
+
+1. **Download all Web, Capacitor, and Gradle/Android dependencies:**
+   Run or double-click:
+   ```bat
+   1-download-dependencies.bat
+   ```
+   This installs `npm` packages, builds `dist/`, configures `android/local.properties` (if Android SDK is in `%LOCALAPPDATA%\Android\Sdk`), syncs Capacitor, and resolves all Gradle dependencies.
+
+2. **Build APK and install directly onto your connected phone:**
+   Connect your phone via USB (with USB debugging allowed), then run or double-click:
+   ```bat
+   2-install-on-phone.bat
+   ```
+   This builds the latest web bundle, copies it to `android/`, compiles `android/app/build/outputs/apk/debug/app-debug.apk`, installs it via `adb install -r`, and launches **MergePDF** (`com.harshil.pdfmerger/.MainActivity`).
+
+### Option B: Manual Commands
+
 ```bash
-npm run build
+# Build web app and sync to Android project
+npm run android:sync
+
+# Open in Android Studio
+npm run android:open
+```
+
+Or build and install the debug APK from the terminal:
+```powershell
+cd android
+.\gradlew.bat assembleDebug
+adb install -r "app\build\outputs\apk\debug\app-debug.apk"
+```
+
+---
+
+## Testing & Linting
+
+```bash
+# Run automated unit and UI tests (sorting algorithms, 300-PDF merge, error handling, UI flows)
+npm test
+
+# Run ESLint
+npm run lint
+```
+
+---
+
+## Project Structure
+
+```text
+├── 1-download-dependencies.bat   # Script 1: Install npm, Capacitor & Gradle dependencies
+├── 2-install-on-phone.bat        # Script 2: Build APK & install/launch on USB phone
+├── capacitor.config.json         # Capacitor app config (com.harshil.pdfmerger)
+├── android/                      # Native Android project (Gradle + MainActivity insets)
+├── src/
+│   ├── App.jsx                   # Main UI, 300-PDF queue, touch/mouse DnD & sort modal
+│   ├── App.css                   # Glassmorphic responsive styles (Web & Android)
+│   ├── components/
+│   │   └── SortableFileItem.jsx  # File card with drag handle, size, Pos input & remove
+│   └── utils/
+│       ├── pdfMerger.js          # pdf-lib merge engine + Web download / Android save & share
+│       └── pdfSorter.js          # Custom Numeric (Option 1) + 8 sorting algorithms
+└── package.json
+```
+
+
+Or build and install the debug APK from the terminal:
+```powershell
+cd android
+.\gradlew.bat assembleDebug
+adb install -r "app\build\outputs\apk\debug\app-debug.apk"
+```
+
+---
+
+## Testing & Linting
+
+```bash
+# Run automated unit and UI tests (sorting algorithms, 300-PDF merge, error handling, UI flows)
+npm test
+
+# Run ESLint
+npm run lint
+```
+
+---
+
+## Project Structure
+
+```text
+├── 1-download-dependencies.bat   # Script 1: Install npm, Capacitor & Gradle dependencies
+├── 2-install-on-phone.bat        # Script 2: Build APK & install/launch on USB phone
+├── capacitor.config.json         # Capacitor app config (com.harshil.pdfmerger)
+├── android/                      # Native Android project (Gradle + MainActivity insets)
+├── src/
+│   ├── App.jsx                   # Main UI, 300-PDF queue, touch/mouse DnD & sort modal
+│   ├── App.css                   # Glassmorphic responsive styles (Web & Android)
+│   ├── components/
+│   │   └── SortableFileItem.jsx  # File card with drag handle, size, Pos input & remove
+│   └── utils/
+│       ├── pdfMerger.js          # pdf-lib merge engine + Web download / Android save & share
+│       └── pdfSorter.js          # Custom Numeric (Option 1) + 8 sorting algorithms
+└── package.json
 ```

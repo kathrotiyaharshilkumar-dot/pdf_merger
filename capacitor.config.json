@@ -1,0 +1,8 @@
+{
+  "appId": "com.harshil.pdfmerger",
+  "appName": "MergePDF",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  }
+}
