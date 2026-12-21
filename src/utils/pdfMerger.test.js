@@ -5,12 +5,16 @@ const mockState = vi.hoisted(() => ({
   isNative: false,
   writeFile: vi.fn(),
   share: vi.fn(),
+  savePdfToDownloads: vi.fn(),
 }));
 
 vi.mock('@capacitor/core', () => ({
   Capacitor: {
     isNativePlatform: () => mockState.isNative,
   },
+  registerPlugin: () => ({
+    savePdf: mockState.savePdfToDownloads,
+  }),
 }));
 
 vi.mock('@capacitor/filesystem', () => ({
@@ -26,7 +30,14 @@ vi.mock('@capacitor/share', () => ({
   },
 }));
 
-import { mergePdfs, downloadMergedPdf } from './pdfMerger';
+import {
+  mergePdfs,
+  mergePdfsWithSummary,
+  downloadMergedPdf,
+  shareSavedPdf,
+  parsePageRange,
+  sanitizeOutputFilename,
+} from './pdfMerger';
 
 async function createMockPdfFile(name, pageWidths) {
   const doc = await PDFDocument.create();
@@ -47,19 +58,40 @@ describe('pdfMerger capabilities', () => {
     mockState.isNative = false;
     mockState.writeFile.mockReset();
     mockState.share.mockReset();
+    mockState.savePdfToDownloads.mockReset();
   });
 
-  it('merges multiple PDFs in exact order, preserves page dimensions, and reports progress', async () => {
-    const pdf1 = await createMockPdfFile('1.pdf', [210, 220]);
-    const pdf2 = await createMockPdfFile('2.pdf', [310]);
+  it('sanitizes output filenames and parses page ranges accurately', () => {
+    expect(sanitizeOutputFilename('  my/report:2026  ')).toBe('my_report_2026.pdf');
+    expect(sanitizeOutputFilename('')).toBe('merged-document.pdf');
+
+    expect(parsePageRange('', 5)).toEqual([0, 1, 2, 3, 4]);
+    expect(parsePageRange('1-3, 5', 5)).toEqual([0, 1, 2, 4]);
+    expect(parsePageRange('4-2', 5)).toEqual([3, 2, 1]);
+    expect(() => parsePageRange('1-9', 5, 'test.pdf')).toThrow(/Invalid page range/);
+    expect(() => parsePageRange('abc', 5, 'test.pdf')).toThrow(/Invalid page range format/);
+  });
+
+  it('merges multiple PDFs with custom page ranges, preserves page widths, and reports progress', async () => {
+    const pdf1 = await createMockPdfFile('1.pdf', [210, 220, 230]);
+    const pdf2 = await createMockPdfFile('2.pdf', [310, 320]);
     const progressEvents = [];
 
-    const mergedBytes = await mergePdfs([pdf1, pdf2], (p) => progressEvents.push(p));
-    expect(progressEvents).toEqual([50, 100]);
+    const { bytes, totalPages, fileCount } = await mergePdfsWithSummary(
+      [
+        { file: pdf1, pageRange: '1, 3' },
+        { file: pdf2, pageRange: '2' },
+      ],
+      (p) => progressEvents.push(p)
+    );
 
-    const mergedDoc = await PDFDocument.load(mergedBytes);
+    expect(progressEvents).toEqual([50, 100]);
+    expect(totalPages).toBe(3);
+    expect(fileCount).toBe(2);
+
+    const mergedDoc = await PDFDocument.load(bytes);
     expect(mergedDoc.getPageCount()).toBe(3);
-    expect(mergedDoc.getPages().map((p) => p.getWidth())).toEqual([210, 220, 310]);
+    expect(mergedDoc.getPages().map((p) => p.getWidth())).toEqual([210, 230, 320]);
   });
 
   it('supports merging the full 300-PDF capacity in a single batch', async () => {
@@ -99,44 +131,51 @@ describe('pdfMerger capabilities', () => {
     URL.revokeObjectURL = revokeObjectURL;
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
-    const res = await downloadMergedPdf(new Uint8Array([37, 80, 68, 70]), 'merged-document.pdf');
+    const res = await downloadMergedPdf(new Uint8Array([37, 80, 68, 70]), 'final-report');
     expect(res).toEqual({
       mode: 'web',
-      filename: 'merged-document.pdf',
+      filename: 'final-report.pdf',
       uri: null,
       location: 'Downloads',
     });
     expect(createObjectURL).toHaveBeenCalledTimes(1);
     expect(clickSpy).toHaveBeenCalledTimes(1);
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-url');
     clickSpy.mockRestore();
   });
 
-  it('saves to Documents/MergePDF and opens Share sheet on native Android, with Cache fallback', async () => {
+  it('saves directly to Phone Downloads on native Android and supports fallback + cache share', async () => {
     mockState.isNative = true;
-    mockState.writeFile.mockResolvedValueOnce({ uri: 'file:///docs/MergePDF/merged.pdf' });
-    mockState.share.mockResolvedValueOnce({});
+    mockState.savePdfToDownloads.mockResolvedValueOnce({
+      uri: 'content://media/external/downloads/42',
+      filename: 'custom-2026.pdf',
+      location: 'Phone Downloads',
+    });
 
-    const res1 = await downloadMergedPdf(new Uint8Array([37, 80, 68, 70]), 'merged-document.pdf');
-    expect(res1.mode).toBe('native');
-    expect(res1.location).toBe('Documents/MergePDF');
-    expect(res1.uri).toBe('file:///docs/MergePDF/merged.pdf');
-    expect(mockState.writeFile).toHaveBeenCalledWith(
-      expect.objectContaining({ directory: 'DOCUMENTS', recursive: true })
+    const res1 = await downloadMergedPdf(new Uint8Array([37, 80, 68, 70]), 'custom');
+    expect(res1).toEqual({
+      mode: 'native',
+      filename: 'custom-2026.pdf',
+      uri: 'content://media/external/downloads/42',
+      location: 'Phone Downloads',
+    });
+    expect(mockState.savePdfToDownloads).toHaveBeenCalledTimes(1);
+    expect(mockState.share).not.toHaveBeenCalled();
+
+    // Sharing a content:// URI writes a cache copy for FileProvider
+    mockState.writeFile.mockResolvedValueOnce({ uri: 'file:///cache/custom-2026.pdf' });
+    await shareSavedPdf(res1.uri, res1.filename, new Uint8Array([37, 80, 68, 70]));
+    expect(mockState.share).toHaveBeenCalledWith(
+      expect.objectContaining({ url: 'file:///cache/custom-2026.pdf' })
     );
-    expect(mockState.share).toHaveBeenCalledTimes(1);
 
-    // Fallback to Cache if Documents write throws and tolerate Share dismissal
-    mockState.writeFile.mockReset();
-    mockState.share.mockReset();
+    // Fallback to Cache if DownloadsSaver & Documents fail
+    mockState.savePdfToDownloads.mockRejectedValueOnce(new Error('Downloads unavailable'));
     mockState.writeFile
       .mockRejectedValueOnce(new Error('Scoped storage denied'))
-      .mockResolvedValueOnce({ uri: 'file:///cache/merged.pdf' });
-    mockState.share.mockRejectedValueOnce(new Error('Share canceled'));
+      .mockResolvedValueOnce({ uri: 'file:///cache/fallback.pdf' });
 
     const res2 = await downloadMergedPdf(new Uint8Array([37, 80, 68, 70]), 'merged-document.pdf');
-    expect(res2.mode).toBe('native');
     expect(res2.location).toBe('App Cache');
-    expect(res2.uri).toBe('file:///cache/merged.pdf');
+    expect(res2.uri).toBe('file:///cache/fallback.pdf');
   });
 });

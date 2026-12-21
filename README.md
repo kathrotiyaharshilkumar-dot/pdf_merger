@@ -17,14 +17,16 @@
   7. **File Size (Smallest First)** — Smallest files first.
   8. **File Size (Largest First)** — Largest files first.
   9. **Reverse Current Order** — Reverses the current list order.
-- **Flexible Manual Reordering:**
+- **Flexible Reordering & Queue Controls:**
   - Drag and drop on desktop or touch-drag via the grip handle on Android.
-  - Type a target position directly into the `Pos:` input on any file card.
-  - Remove individual files or clear the entire queue at once.
-- **Real-Time Progress & Output Handling:**
-  - Live percentage progress while merging (`pdf-lib`), with clear error alerts for corrupted or password-protected PDFs.
-  - **Website:** Automatically downloads `merged-document.pdf`.
-  - **Android App:** Saves a timestamped PDF to `Documents/MergePDF/` (with `App Cache` fallback) and opens the native Android Share/Open sheet, with a **Share / Open** banner button afterwards.
+  - One-tap **Move Up / Move Down** buttons or direct `Pos:` numeric input on every card.
+  - **Custom Page Ranges per PDF** (e.g., `1-3, 5` or leave blank for `All`).
+  - **Live Filename Filter**, **Dedupe** (remove duplicate PDFs by name + size), **+ Add PDFs**, and **Clear All**.
+- **Custom Output Name, Progress & Direct Downloads:**
+  - Name your output PDF before merging (`.pdf` appended automatically).
+  - Live progress bar showing file count and percentage (`pdf-lib`), with error alerts for corrupted or encrypted PDFs.
+  - **Website:** Automatically downloads your named PDF to Browser Downloads.
+  - **Android App:** Saves your timestamped PDF **directly to Phone Downloads** (`MediaStore.Downloads` on Android 10+ / `Download/` on Android 8–9), with an optional **Share / Open** button and **Recent Merges (This Session)** history list.
 
 ---
 
@@ -122,7 +124,7 @@ npm run lint
 ├── 1-download-dependencies.bat   # Script 1: Install npm, Capacitor & Gradle dependencies
 ├── 2-install-on-phone.bat        # Script 2: Build APK & install/launch on USB phone
 ├── capacitor.config.json         # Capacitor app config (com.harshil.pdfmerger)
-├── android/                      # Native Android project (Gradle + MainActivity insets)
+├── android/                      # Native Android project (Gradle, MainActivity & DownloadsSaverPlugin)
 ├── src/
 │   ├── App.jsx                   # Main UI, 300-PDF queue, touch/mouse DnD & sort modal
 │   ├── App.css                   # Glassmorphic responsive styles (Web & Android)
@@ -162,7 +164,7 @@ npm run lint
 ├── 1-download-dependencies.bat   # Script 1: Install npm, Capacitor & Gradle dependencies
 ├── 2-install-on-phone.bat        # Script 2: Build APK & install/launch on USB phone
 ├── capacitor.config.json         # Capacitor app config (com.harshil.pdfmerger)
-├── android/                      # Native Android project (Gradle + MainActivity insets)
+├── android/                      # Native Android project (Gradle, MainActivity & DownloadsSaverPlugin)
 ├── src/
 │   ├── App.jsx                   # Main UI, 300-PDF queue, touch/mouse DnD & sort modal
 │   ├── App.css                   # Glassmorphic responsive styles (Web & Android)
